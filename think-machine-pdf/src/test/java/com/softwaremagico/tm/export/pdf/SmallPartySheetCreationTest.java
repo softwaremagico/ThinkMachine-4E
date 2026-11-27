@@ -28,6 +28,8 @@ import com.softwaremagico.tm.character.CharacterExamples;
 import com.softwaremagico.tm.language.Translator;
 import com.softwaremagico.tm.party.Party;
 import com.softwaremagico.tm.pdf.small.SmallPartySheet;
+import com.lowagie.text.pdf.PdfReader;
+import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import org.testng.Assert;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -102,5 +104,49 @@ public class SmallPartySheetCreationTest extends PdfGeneration {
         final SmallPartySheet sheet = new SmallPartySheet(party);
         // 2 characters in landscape → 1 page
         Assert.assertEquals(sheet.createFile(OUTPUT_FOLDER + "FadingSuns_SmallParty_Populated_EN.pdf"), 1);
+    }
+
+    @Test
+    public void partyContainsFullCompactSheets() throws Exception {
+        Translator.setLanguage("EN");
+        final Party party = new Party("EN", "Fading Suns 4E");
+        final var first = CharacterExamples.generateHumanNobleDecadosCommander();
+        final var second = CharacterExamples.generateHumanNobleHawkwoodCommander();
+        party.addMember(first);
+        party.addMember(second);
+        final PdfReader reader = new PdfReader(new SmallPartySheet(party).generate());
+        try {
+            Assert.assertEquals(reader.getNumberOfPages(), 1);
+            final String text = new PdfTextExtractor(reader).getTextFromPage(1);
+            Assert.assertTrue(text.contains(first.getCompleteNameRepresentation()));
+            Assert.assertTrue(text.contains(second.getCompleteNameRepresentation()));
+            Assert.assertTrue(text.contains("Characteristics"));
+            Assert.assertTrue(text.contains("Vitality"));
+        } finally {
+            reader.close();
+        }
+    }
+
+    @Test
+    public void oddPartyKeepsEveryCharacterAcrossPages() throws Exception {
+        Translator.setLanguage("EN");
+        final Party party = new Party("EN", "Fading Suns 4E");
+        final var first = CharacterExamples.generateHumanNobleDecadosCommander();
+        final var second = CharacterExamples.generateHumanNobleHawkwoodCommander();
+        final var third = CharacterExamples.generateHumanNobleDecadosSybarite();
+        party.addMember(first);
+        party.addMember(second);
+        party.addMember(third);
+        final PdfReader reader = new PdfReader(new SmallPartySheet(party).generate());
+        try {
+            Assert.assertEquals(reader.getNumberOfPages(), 2);
+            final PdfTextExtractor extractor = new PdfTextExtractor(reader);
+            final String text = extractor.getTextFromPage(1) + extractor.getTextFromPage(2);
+            Assert.assertTrue(text.contains(first.getCompleteNameRepresentation()));
+            Assert.assertTrue(text.contains(second.getCompleteNameRepresentation()));
+            Assert.assertTrue(text.contains(third.getCompleteNameRepresentation()));
+        } finally {
+            reader.close();
+        }
     }
 }

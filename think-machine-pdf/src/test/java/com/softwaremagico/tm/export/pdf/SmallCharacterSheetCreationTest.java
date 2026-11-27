@@ -26,8 +26,16 @@ package com.softwaremagico.tm.export.pdf;
 
 
 import com.softwaremagico.tm.character.CharacterExamples;
+import com.softwaremagico.tm.character.CharacterPlayer;
+import com.softwaremagico.tm.character.Selection;
+import com.softwaremagico.tm.character.cybernetics.CyberdeviceFactory;
+import com.softwaremagico.tm.character.occultism.OccultismPathFactory;
+import com.softwaremagico.tm.character.occultism.OccultismTypeFactory;
+import com.softwaremagico.tm.character.perks.PerkFactory;
 import com.softwaremagico.tm.language.Translator;
 import com.softwaremagico.tm.pdf.small.SmallCharacterSheet;
+import com.lowagie.text.pdf.PdfReader;
+import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import org.testng.Assert;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -108,5 +116,73 @@ public class SmallCharacterSheetCreationTest extends PdfGeneration {
         final SmallCharacterSheet sheet = new SmallCharacterSheet(characterPlayer);
         Assert.assertEquals(sheet.createFile(OUTPUT_FOLDER + "CharacterFS_Small_EN_callings_level2.pdf"), 1);
     }
-}
 
+    @Test
+    public void compactSheetContainsCharacterData() throws Exception {
+        Translator.setLanguage("EN");
+        final var player = CharacterExamples.generateHumanNobleDecadosCommander();
+        player.addLevel().setCalling("conspiracist");
+        CharacterExamples.populateLevel(player);
+        final PdfReader reader = new PdfReader(new SmallCharacterSheet(player).generate());
+        try {
+            Assert.assertEquals(reader.getNumberOfPages(), 1);
+            final String text = new PdfTextExtractor(reader).getTextFromPage(1);
+            Assert.assertTrue(text.contains(player.getCompleteNameRepresentation()));
+            Assert.assertTrue(text.contains("Commander / Conspiracist"));
+            Assert.assertTrue(text.contains("Characteristics"));
+            Assert.assertTrue(text.contains("Skills"));
+            Assert.assertTrue(text.contains("Vitality"));
+            Assert.assertTrue(text.contains("Dueling e-Shield"));
+            Assert.assertTrue(text.contains(player.getWeapons().get(0).getNameRepresentation()));
+        } finally {
+            reader.close();
+        }
+    }
+
+    @Test
+    public void emptyCompactSheetContainsTranslatedFields() throws Exception {
+        Translator.setLanguage("ES");
+        final PdfReader reader = new PdfReader(new SmallCharacterSheet(null).generate());
+        try {
+            Assert.assertEquals(reader.getNumberOfPages(), 1);
+            final String text = new PdfTextExtractor(reader).getTextFromPage(1);
+            Assert.assertTrue(text.contains("Características"));
+            Assert.assertTrue(text.contains("Vitalidad"));
+        } finally {
+            reader.close();
+        }
+    }
+
+    @Test
+    public void compactSheetShowsSelectedOccultismAndCyberdevices() throws Exception {
+        Translator.setLanguage("EN");
+        final CharacterPlayer player = new CharacterPlayer();
+        player.setSpecie("obun");
+        player.setUpbringing("merchant");
+        player.setFaction("societyOfStPaulus");
+        player.setCalling("psychic");
+        CharacterExamples.populateCharacter(player);
+        player.getCalling().getSelectedPerksOptions().get(0).getSelections()
+                .add(new Selection(PerkFactory.getInstance().getElement(PerkFactory.PSYCHIC_POWERS_PERK)));
+        player.getCalling().getSelectedPerksOptions().get(0).getSelections()
+                .add(new Selection(CyberdeviceFactory.getInstance().getElement("pandoranDataInterface")));
+        final var path = OccultismPathFactory.getInstance().getElement("farHand");
+        final var power = path.getOccultismPowers().get("liftingHand");
+        player.addOccultismPower(power);
+        player.setDarkSideLevel(OccultismTypeFactory.getPsi(), 2);
+        final PdfReader reader = new PdfReader(new SmallCharacterSheet(player).generate());
+        try {
+            final StringBuilder text = new StringBuilder();
+            for (int page = 1; page <= reader.getNumberOfPages(); page++) {
+                text.append(new PdfTextExtractor(reader).getTextFromPage(page));
+            }
+            Assert.assertTrue(text.toString().contains(path.getNameRepresentation()));
+            Assert.assertTrue(text.toString().contains(power.getNameRepresentation()));
+            Assert.assertTrue(text.toString().contains("Urge"));
+            Assert.assertTrue(text.toString().contains(CyberdeviceFactory.getInstance()
+                    .getElement("pandoranDataInterface").getNameRepresentation()));
+        } finally {
+            reader.close();
+        }
+    }
+}

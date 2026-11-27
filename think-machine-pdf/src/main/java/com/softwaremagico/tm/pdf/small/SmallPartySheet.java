@@ -100,15 +100,7 @@ public class SmallPartySheet extends PdfDocument {
         cell.setBorderWidth(1);
         cell.setPadding(CELL_PADDING);
 
-        // Create a simple character summary cell with character name
-        final StringBuilder content = new StringBuilder();
-        if (character.getInfo() != null && character.getInfo().getNameRepresentation() != null) {
-            content.append(character.getInfo().getNameRepresentation());
-        } else {
-            content.append("[No Name]");
-        }
-
-        cell.addElement(new com.lowagie.text.Phrase(content.toString()));
+        cell.addElement(new SmallCharacterSheet(character).createCharacterContent(character));
         mainTable.addCell(cell);
     }
 
