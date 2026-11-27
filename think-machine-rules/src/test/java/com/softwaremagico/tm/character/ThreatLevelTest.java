@@ -26,6 +26,7 @@ package com.softwaremagico.tm.character;
 
 import com.softwaremagico.tm.language.Translator;
 import com.softwaremagico.tm.character.equipment.weapons.Weapon;
+import com.softwaremagico.tm.character.equipment.shields.ShieldFactory;
 import org.testng.Assert;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -82,6 +83,15 @@ public class ThreatLevelTest {
 
 		Assert.assertEquals(threat1, threat2, "Threat level should be consistent");
 		Assert.assertEquals(threat2, threat3, "Threat level should be consistent");
+	}
+
+	@Test
+	public void shieldIncreasesThreat() throws Exception {
+		final CharacterPlayer character = CharacterExamples.generateHumanNobleDecadosCommander();
+		character.getEquipmentPurchased().remove(character.getPurchasedShield());
+		final int withoutShield = ThreatLevel.getThreatLevel(character);
+		character.setPurchasedShield(ShieldFactory.getInstance().getElement("duelingShield"), true);
+		Assert.assertTrue(ThreatLevel.getThreatLevel(character) > withoutShield);
 	}
 
 	/**

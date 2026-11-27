@@ -27,6 +27,7 @@ package com.softwaremagico.tm.party;
 import com.softwaremagico.tm.character.CharacterExamples;
 import com.softwaremagico.tm.character.CharacterPlayer;
 import com.softwaremagico.tm.character.ThreatLevel;
+import com.softwaremagico.tm.character.equipment.shields.ShieldFactory;
 import com.softwaremagico.tm.language.Translator;
 import org.testng.Assert;
 import org.testng.annotations.BeforeClass;
@@ -138,6 +139,18 @@ public class PartyTest {
 		final int directThreat = ThreatLevel.getThreatLevel(character);
 
 		Assert.assertEquals(partyThreat, directThreat, "Party threat should match direct calculation");
+	}
+
+	@Test
+	public void threatTracksChangesToMembers() throws Exception {
+		final Party party = new Party("EN", "Fading Suns 4E");
+		final CharacterPlayer character = CharacterExamples.generateHumanNobleDecadosCommander();
+		character.getEquipmentPurchased().remove(character.getPurchasedShield());
+		party.addMember(character);
+		final int before = party.getThreatLevel();
+		character.setPurchasedShield(ShieldFactory.getInstance().getElement("duelingShield"), true);
+		Assert.assertTrue(party.getThreatLevel() > before);
+		Assert.assertEquals(party.getThreatLevel(character), ThreatLevel.getThreatLevel(character));
 	}
 
 	/**

@@ -235,6 +235,10 @@ public class LevelSelector extends CharacterDefinitionStepSelection {
 
     @Override
     public void validate() throws InvalidSelectionException {
+        if (callingId != null
+                && CallingFactory.getInstance().getElement(callingId).getRestrictions().isRestricted(getCharacterPlayer())) {
+            throw new InvalidCallingException("Calling '" + callingId + "' is restricted to the character.");
+        }
         try {
             super.validate();
             validateClassPerks();

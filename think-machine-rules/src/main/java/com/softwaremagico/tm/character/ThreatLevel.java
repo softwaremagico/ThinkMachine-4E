@@ -105,6 +105,9 @@ public final class ThreatLevel {
             threatLevel += getVitalityThreatLevel(characterPlayer);
             threatLevel += getOccultismThreatLevel(characterPlayer);
             threatLevel += getPerksThreatLevel(characterPlayer);
+            threatLevel = (int) (threatLevel * getThreatLevelMultiplier(characterPlayer.getBestShield()));
+            totalThreatLevel += threatLevel;
+            total++;
             return threatLevel;
         } catch (final Exception e) {
             MachineLog.errorMessage(ThreatLevel.class.getName(), e);
@@ -287,7 +290,6 @@ public final class ThreatLevel {
                 // Automatic property not available
             }
 
-            weaponThreatLevel += threatLevel;
             return threatLevel;
         } catch (final Exception e) {
             MachineLog.errorMessage(ThreatLevel.class.getName(), e);
@@ -443,7 +445,7 @@ public final class ThreatLevel {
                 final int impact = shield.getImpact();
                 final int hits = shield.getHits();
                 final float protection = ((force - impact) + 5) / 10.0f + (hits / 10.0f);
-                threatMultiplier = 1.0f + protection;
+                threatMultiplier = Math.max(1.0f, 1.0f + protection);
             } catch (final Exception e) {
                 // Shield properties not available
             }

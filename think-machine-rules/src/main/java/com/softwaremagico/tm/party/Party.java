@@ -30,18 +30,16 @@ import com.softwaremagico.tm.character.ThreatLevel;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Represents a party of characters.
  */
 public class Party {
     private final Set<CharacterPlayer> characterPlayers;
-    private final transient Map<CharacterPlayer, Integer> threatByCharacter;
     private String partyName;
     private final String language;
     private final String moduleName;
@@ -58,7 +56,6 @@ public class Party {
         this.language = language;
         this.moduleName = moduleName;
         this.characterPlayers = new HashSet<>();
-        this.threatByCharacter = new HashMap<>();
     }
 
     /**
@@ -69,7 +66,6 @@ public class Party {
      */
     public void addMember(CharacterPlayer characterPlayer) {
         this.characterPlayers.add(characterPlayer);
-        this.threatByCharacter.put(characterPlayer, ThreatLevel.getThreatLevel(characterPlayer));
     }
 
     /**
@@ -80,7 +76,6 @@ public class Party {
      */
     public void removeCharacter(CharacterPlayer characterPlayer) {
         this.characterPlayers.remove(characterPlayer);
-        this.threatByCharacter.remove(characterPlayer);
     }
 
     /**
@@ -90,12 +85,14 @@ public class Party {
      */
     public List<CharacterPlayer> getMembers() {
         final List<CharacterPlayer> sortedCharacterPlayers = new ArrayList<>(this.characterPlayers);
+        final java.util.Map<CharacterPlayer, Integer> threatByCharacter = sortedCharacterPlayers.stream()
+                .collect(Collectors.toMap(character -> character, ThreatLevel::getThreatLevel));
         Collections.sort(sortedCharacterPlayers, new Comparator<CharacterPlayer>() {
             @Override
             public int compare(CharacterPlayer arg0, CharacterPlayer arg1) {
                 final Integer threat0 = threatByCharacter.getOrDefault(arg0, 0);
                 final Integer threat1 = threatByCharacter.getOrDefault(arg1, 0);
-                return threat1 - threat0; // Descending: highest threat first
+                return Integer.compare(threat1, threat0);
             }
         });
         return Collections.unmodifiableList(sortedCharacterPlayers);
@@ -154,8 +151,8 @@ public class Party {
      */
     public int getThreatLevel() {
         int threatLevel = 0;
-        for (final Integer threat : this.threatByCharacter.values()) {
-            threatLevel += threat;
+        for (final CharacterPlayer character : this.characterPlayers) {
+            threatLevel += ThreatLevel.getThreatLevel(character);
         }
         return threatLevel;
     }
@@ -168,9 +165,9 @@ public class Party {
      * @return the threat level of the character, or 0 if not found.
      */
     public int getThreatLevel(CharacterPlayer characterPlayer) {
-        if (this.threatByCharacter.get(characterPlayer) == null) {
+        if (!this.characterPlayers.contains(characterPlayer)) {
             return 0;
         }
-        return this.threatByCharacter.get(characterPlayer);
+        return ThreatLevel.getThreatLevel(characterPlayer);
     }
 }
