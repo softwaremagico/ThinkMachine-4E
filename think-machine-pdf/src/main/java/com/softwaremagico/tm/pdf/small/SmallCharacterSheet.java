@@ -14,6 +14,7 @@ package com.softwaremagico.tm.pdf.small;
 
 import com.lowagie.text.Document;
 import com.lowagie.text.DocumentException;
+import com.lowagie.text.Element;
 import com.lowagie.text.Font;
 import com.lowagie.text.PageSize;
 import com.lowagie.text.Phrase;
@@ -34,10 +35,10 @@ import com.softwaremagico.tm.character.skills.SkillFactory;
 import com.softwaremagico.tm.exceptions.InvalidXmlElementException;
 import com.softwaremagico.tm.exceptions.MaxValueExceededException;
 import com.softwaremagico.tm.pdf.complete.PdfDocument;
+import com.softwaremagico.tm.pdf.complete.FadingSunsTheme;
 import com.softwaremagico.tm.pdf.complete.events.SheetBackgroundEvent;
 import com.softwaremagico.tm.txt.TextFactory;
 
-import java.awt.Color;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -47,9 +48,11 @@ import java.util.stream.Collectors;
  */
 public class SmallCharacterSheet extends PdfDocument {
     private static final Font TEXT = new Font(Font.HELVETICA, 7);
-    private static final Font TITLE = new Font(Font.HELVETICA, 7, Font.BOLD, Color.WHITE);
-    private static final Color TITLE_BACKGROUND = new Color(75, 65, 57);
+    private static final Font TITLE = new Font(FadingSunsTheme.getTitleFont(), 10);
     private static final int TABLE_WIDTH_PERCENT = 100;
+    private static final int CHARACTERISTIC_GROUP_SIZE = 3;
+    private static final int EMPTY_TRAIT_ROWS = 8;
+    private static final int EMPTY_WEAPON_ROWS = 4;
     private final CharacterPlayer character;
 
     public SmallCharacterSheet(CharacterPlayer character) {
@@ -86,8 +89,8 @@ public class SmallCharacterSheet extends PdfDocument {
 
     private static void section(PdfPTable table, String title, int columns) {
         final PdfPCell cell = new PdfPCell(new Phrase(title, TITLE));
-        cell.setBackgroundColor(TITLE_BACKGROUND);
         cell.setColspan(columns);
+        cell.setHorizontalAlignment(Element.ALIGN_CENTER);
         cell.setPadding(2);
         cell.setBorder(Rectangle.NO_BORDER);
         table.addCell(cell);
@@ -96,21 +99,29 @@ public class SmallCharacterSheet extends PdfDocument {
     private static void text(PdfPTable table, String value, int columns) {
         final PdfPCell cell = new PdfPCell(new Phrase(value == null ? "" : value, TEXT));
         cell.setColspan(columns);
-        cell.setPadding(2);
+        cell.setPadding(1);
         cell.setBorder(Rectangle.NO_BORDER);
         table.addCell(cell);
     }
 
     private static String value(String label, Object value) {
-        return label + ": " + (value == null ? "________________" : value);
+        return label + ": " + (value == null ? "________" : value);
+    }
+
+    private static void bordered(PdfPTable target, PdfPTable content) {
+        final PdfPCell cell = new PdfPCell(content);
+        cell.setPadding(1);
+        cell.setBorderWidth(1);
+        target.addCell(cell);
     }
 
     protected PdfPTable createCharacterContent(CharacterPlayer player) throws InvalidXmlElementException {
         final PdfPTable result = table(1);
-        section(result, label("name"), 1);
-        text(result, player == null ? "________________________________________"
-                : player.getCompleteNameRepresentation(), 1);
+        final PdfPTable upper = new PdfPTable(new float[]{2.2f, 1f});
+        upper.setWidthPercentage(TABLE_WIDTH_PERCENT);
+        final PdfPTable left = table(1);
         final PdfPTable identity = table(2);
+        text(identity, value(label("name"), player == null ? null : player.getCompleteNameRepresentation()), 1);
         text(identity, value(label("specie"), player == null || player.getSpecie() == null ? null
                 : player.getSpecie().getNameRepresentation()), 1);
         text(identity, value(label("level"), player == null ? null : player.getLevel()), 1);
@@ -120,18 +131,25 @@ public class SmallCharacterSheet extends PdfDocument {
                 : player.getFaction().getNameRepresentation()), 1);
         text(identity, value(label("calling"), player == null || player.getCalling() == null ? null
                 : player.getCallingCombinationRepresentation(" / ")), 2);
-        result.addCell(identity);
+        bordered(left, identity);
 
-        final PdfPTable basics = table(2);
-        final PdfPTable characteristics = table(2);
-        section(characteristics, label("characteristics"), 2);
-        for (final CharacteristicName characteristic : CharacteristicName.getBasicCharacteristics()) {
-            text(characteristics, label(characteristic.getId()), 1);
-            text(characteristics, player == null ? "___" : String.valueOf(player.getCharacteristicValue(characteristic)), 1);
+        final PdfPTable characteristics = table(CHARACTERISTIC_GROUP_SIZE);
+        section(characteristics, label("characteristics"), CHARACTERISTIC_GROUP_SIZE);
+        for (final String group : List.of("bodyCharacteristics", "mindCharacteristics", "spiritCharacteristics")) {
+            section(characteristics, label(group), 1);
         }
-        basics.addCell(characteristics);
+        final CharacteristicName[] names = CharacteristicName.getBasicCharacteristics();
+        for (int row = 0; row < CHARACTERISTIC_GROUP_SIZE; row++) {
+            for (int group = 0; group < CHARACTERISTIC_GROUP_SIZE; group++) {
+                final CharacteristicName characteristic = names[group * CHARACTERISTIC_GROUP_SIZE + row];
+                text(characteristics, label(characteristic.getId()) + " "
+                        + (player == null ? "___" : player.getCharacteristicValue(characteristic)), 1);
+            }
+        }
+        bordered(left, characteristics);
 
-        final PdfPTable skills = table(2);
+        final PdfPTable skills = new PdfPTable(new float[]{4f, 1f});
+        skills.setWidthPercentage(TABLE_WIDTH_PERCENT);
         section(skills, label("skills"), 2);
         final List<Skill> sortedSkills = SkillFactory.getInstance().getElements().stream()
                 .sorted(Comparator.comparing(skill -> skill.getName().getTranslatedText())).collect(Collectors.toList());
@@ -149,38 +167,79 @@ public class SmallCharacterSheet extends PdfDocument {
                 text(skills, String.valueOf(skillValue), 1);
             }
         }
-        basics.addCell(skills);
-        result.addCell(basics);
-
-        section(result, label("resistance"), 1);
-        text(result, value(label("bodyResistance"), player == null ? null : player.getBodyResistance()) + "   "
-                + value(label("mindResistance"), player == null ? null : player.getMindResistance()) + "   "
-                + value(label("spiritResistance"), player == null ? null : player.getSpiritResistance()), 1);
-        text(result, value(label("vitality"), player == null ? null : player.getVitalityValue()) + "   "
-                + value(label("bank"), player == null ? null : player.getBank()) + "   "
-                + value(label("surges"), player == null ? null : player.getSurgesRating() + "/" + player.getSurgesNumber())
-                + "   " + value(label("revivals"), player == null ? null
-                : player.getRevivalsRating() + "/" + player.getRevivalsNumber()), 1);
-
-        section(result, label("capabilities"), 1);
-        text(result, player == null ? "________________________________________" : player.getCapabilitiesWithSpecialization().stream()
-                .map(capability -> capability.getNameRepresentation()).sorted().collect(Collectors.joining(", ")), 1);
-        section(result, label("perks"), 1);
-        text(result, player == null ? "________________________________________" : player.getPerks().stream()
-                .map(perk -> perk.getNameRepresentation()).sorted().collect(Collectors.joining(", ")), 1);
+        final PdfPTable traits = table(2);
+        final PdfPTable capabilities = table(1);
+        section(capabilities, label("capabilities"), 1);
+        if (player == null) {
+            for (int i = 0; i < EMPTY_TRAIT_ROWS; i++) {
+                text(capabilities, "____________________", 1);
+            }
+        } else {
+            for (final String name : player.getCapabilitiesWithSpecialization().stream()
+                    .map(capability -> capability.getNameRepresentation()).sorted().toList()) {
+                text(capabilities, name, 1);
+            }
+        }
+        bordered(traits, capabilities);
+        final PdfPTable perks = table(1);
+        section(perks, label("perks"), 1);
+        if (player == null) {
+            for (int i = 0; i < EMPTY_TRAIT_ROWS; i++) {
+                text(perks, "____________________", 1);
+            }
+        } else {
+            for (final String name : player.getPerks().stream().map(perk -> perk.getNameRepresentation()).sorted().toList()) {
+                text(perks, name, 1);
+            }
+        }
+        bordered(traits, perks);
+        left.addCell(traits);
         if (player != null && player.getFaction() != null && (player.getFaction().get().getBlessing() != null
                 || player.getFaction().get().getCurse() != null)) {
-            section(result, label("blessingTable"), 1);
+            section(left, label("blessingTable"), 1);
             final String blessing = player.getFaction().get().getBlessing() == null ? ""
                     : player.getFaction().get().getBlessing().getNameRepresentation();
             final String curse = player.getFaction().get().getCurse() == null ? ""
                     : player.getFaction().get().getCurse().getNameRepresentation();
-            text(result, blessing + (!blessing.isEmpty() && !curse.isEmpty() ? " / " : "") + curse, 1);
+            text(left, blessing + (!blessing.isEmpty() && !curse.isEmpty() ? " / " : "") + curse, 1);
         }
 
-        section(result, label("weapons"), 1);
+        upper.addCell(left);
+        final PdfPTable right = table(1);
+        bordered(right, skills);
+        section(right, label("armor"), 1);
+        if (player == null || player.getBestArmor() == null) {
+            text(right, "____________________", 1);
+        } else {
+            text(right, player.getBestArmor().getNameRepresentation() + " " + label("armorRating") + " "
+                    + Resistance.getBonus(ResistanceType.BODY, player.getBestArmor()), 1);
+        }
+        if (player != null && player.getBestShield() != null) {
+            text(right, player.getBestShield().getNameRepresentation() + " "
+                    + player.getBestShield().getImpact() + "/" + player.getBestShield().getForce()
+                    + " (" + player.getBestShield().getHits() + " " + label("shieldHits") + ")", 1);
+        }
+        upper.addCell(right);
+        result.addCell(upper);
+        result.addCell(createCombatContent(player));
+        text(result, value(label("resistance"), player == null ? null : player.getBodyResistance() + " / "
+                + player.getMindResistance() + " / " + player.getSpiritResistance()), 1);
+        text(result, value(label("vitality"), player == null ? null : player.getVitalityValue()) + "  "
+                + value(label("bank"), player == null ? null : player.getBank()) + "  "
+                + value(label("surges"), player == null ? null : player.getSurgesRating() + "/" + player.getSurgesNumber())
+                + "  " + value(label("revivals"), player == null ? null
+                : player.getRevivalsRating() + "/" + player.getRevivalsNumber()), 1);
+        return result;
+    }
+
+    private PdfPTable createCombatContent(CharacterPlayer player) {
+        final PdfPTable lower = new PdfPTable(new float[]{1f, 1.6f});
+        final PdfPTable weapons = table(1);
+        section(weapons, label("combat"), 1);
         if (player == null || player.getWeapons().isEmpty()) {
-            text(result, "________________________________________", 1);
+            for (int i = 0; i < EMPTY_WEAPON_ROWS; i++) {
+                text(weapons, "______________________________", 1);
+            }
         } else {
             for (final Weapon weapon : player.getWeapons()) {
                 final StringBuilder description = new StringBuilder(weapon.getNameRepresentation());
@@ -197,48 +256,53 @@ public class SmallCharacterSheet extends PdfDocument {
                         }
                     }
                 }
-                text(result, description.toString(), 1);
+                text(weapons, description.toString(), 1);
             }
         }
-        section(result, label("armor"), 1);
-        if (player == null || player.getBestArmor() == null) {
-            text(result, "________________________________________", 1);
-        } else {
-            text(result, player.getBestArmor().getNameRepresentation() + " — " + label("armorRating") + " "
-                    + Resistance.getBonus(ResistanceType.BODY, player.getBestArmor()), 1);
-        }
-        if (player != null && player.getBestShield() != null) {
-            text(result, player.getBestShield().getNameRepresentation() + " "
-                    + player.getBestShield().getImpact() + "/" + player.getBestShield().getForce()
-                    + " (" + player.getBestShield().getHits() + " " + label("shieldHits") + ")", 1);
-        }
+        final PdfPTable special = table(1);
         if (player != null && !player.getCyberdevices().isEmpty()) {
-            section(result, label("cyberdevices"), 1);
-            text(result, player.getCyberdevices().stream().map(device -> device.getNameRepresentation())
+            section(special, label("cyberdevices"), 1);
+            text(special, player.getCyberdevices().stream().map(device -> device.getNameRepresentation())
                     .sorted().collect(Collectors.joining(", ")), 1);
         }
-        if (player != null && (player.getOccultismLevel(OccultismTypeFactory.getPsi()) > 0
+        if (player == null || (player.getOccultismLevel(OccultismTypeFactory.getPsi()) > 0
                 || player.getOccultismLevel(OccultismTypeFactory.getTheurgy()) > 0
                 || !player.getSelectedPowers().isEmpty())) {
-            section(result, label("occultism"), 1);
-            if (player.getOccultismLevel(OccultismTypeFactory.getPsi()) > 0) {
-                text(result, value(label("psi"), player.getOccultismLevel(OccultismTypeFactory.getPsi())) + "   "
-                        + value(label("urge"), player.getDarkSideLevel(OccultismTypeFactory.getPsi())), 1);
-            }
-            if (player.getOccultismLevel(OccultismTypeFactory.getTheurgy()) > 0) {
-                text(result, value(label("theurgy"), player.getOccultismLevel(OccultismTypeFactory.getTheurgy())) + "   "
-                        + value(label("hubris"), player.getDarkSideLevel(OccultismTypeFactory.getTheurgy())), 1);
-            }
-            for (final String pathId : player.getSelectedPowers().keySet().stream().sorted().toList()) {
-                final String powers = player.getSelectedPowers().get(pathId).stream()
-                        .sorted(Comparator.comparing(power -> power.getNameRepresentation()))
-                        .map(power -> power.getNameRepresentation() + " (" + power.getOccultismLevel() + ")")
-                        .collect(Collectors.joining(", "));
-                text(result, OccultismPathFactory.getInstance().getElement(pathId).getNameRepresentation()
-                        + ": " + powers, 1);
+            section(special, label("occultism"), 1);
+            if (player == null) {
+                text(special, value(label("psi"), null), 1);
+                text(special, value(label("theurgy"), null), 1);
+                text(special, "____________________", 1);
+            } else {
+                if (player.getOccultismLevel(OccultismTypeFactory.getPsi()) > 0) {
+                    text(special, value(label("psi"), player.getOccultismLevel(OccultismTypeFactory.getPsi())) + "   "
+                            + value(label("urge"), player.getDarkSideLevel(OccultismTypeFactory.getPsi())), 1);
+                }
+                if (player.getOccultismLevel(OccultismTypeFactory.getTheurgy()) > 0) {
+                    text(special, value(label("theurgy"), player.getOccultismLevel(OccultismTypeFactory.getTheurgy())) + "   "
+                            + value(label("hubris"), player.getDarkSideLevel(OccultismTypeFactory.getTheurgy())), 1);
+                }
+                for (final String pathId : player.getSelectedPowers().keySet().stream().sorted().toList()) {
+                    final String powers = player.getSelectedPowers().get(pathId).stream()
+                            .sorted(Comparator.comparing(power -> power.getNameRepresentation()))
+                            .map(power -> power.getNameRepresentation() + " (" + power.getOccultismLevel() + ")")
+                            .collect(Collectors.joining(", "));
+                    text(special, OccultismPathFactory.getInstance().getElement(pathId).getNameRepresentation()
+                            + ": " + powers, 1);
+                }
             }
         }
-        return result;
+        if (player != null && player.getSelectedPowers().isEmpty() && player.getCyberdevices().isEmpty()
+                && player.getOccultismLevel(OccultismTypeFactory.getPsi()) == 0
+                && player.getOccultismLevel(OccultismTypeFactory.getTheurgy()) == 0) {
+            section(special, label("resistance"), 1);
+            text(special, value(label("bodyResistance"), player.getBodyResistance()), 1);
+            text(special, value(label("mindResistance"), player.getMindResistance()), 1);
+            text(special, value(label("spiritResistance"), player.getSpiritResistance()), 1);
+        }
+        lower.addCell(special);
+        lower.addCell(weapons);
+        return lower;
     }
 
     @Override
