@@ -34,6 +34,7 @@ import com.softwaremagico.tm.character.skills.SkillFactory;
 import com.softwaremagico.tm.exceptions.InvalidXmlElementException;
 import com.softwaremagico.tm.exceptions.MaxValueExceededException;
 import com.softwaremagico.tm.pdf.complete.PdfDocument;
+import com.softwaremagico.tm.pdf.complete.events.SheetBackgroundEvent;
 import com.softwaremagico.tm.txt.TextFactory;
 
 import java.awt.Color;
@@ -63,6 +64,12 @@ public class SmallCharacterSheet extends PdfDocument {
     @Override
     protected void createContent(Document document) throws InvalidXmlElementException, DocumentException {
         createCharacterPDF(document, character);
+    }
+
+    @Override
+    protected void addEvent(PdfWriter writer) {
+        super.addEvent(writer);
+        writer.setPageEvent(new SheetBackgroundEvent());
     }
 
     private static String label(String id) {
@@ -242,6 +249,6 @@ public class SmallCharacterSheet extends PdfDocument {
 
     @Override
     protected void addDocumentWriterEvents(PdfWriter writer) {
-        // The full-size sheet artwork overlaps the compact A5 layout.
+        writer.setPageEvent(new SheetBackgroundEvent());
     }
 }
