@@ -191,6 +191,56 @@ public class SmallCharacterSheetCreationTest extends PdfGeneration {
     }
 
     @Test
+    public void compactSheetDoesNotPrintUntrainedSkillRanks() throws Exception {
+        Translator.setLanguage("ES");
+        final PdfReader reader = new PdfReader(new SmallCharacterSheet(null).generate());
+        try {
+            final String text = new PdfTextExtractor(reader).getTextFromPage(1);
+            Assert.assertTrue(text.contains("Academia (3)"));
+            Assert.assertFalse(text.contains("Academia 0"));
+            Assert.assertFalse(text.contains("Alquimia 0"));
+        } finally {
+            reader.close();
+        }
+    }
+
+    @Test
+    public void compactSheetMovesBlessingsIntoBenefits() throws Exception {
+        Translator.setLanguage("ES");
+        final var player = CharacterExamples.generateHumanNobleDecadosCommander();
+        final String blessing = player.getFaction().get().getBlessing().getNameRepresentation();
+        final PdfReader reader = new PdfReader(new SmallCharacterSheet(player).generate());
+        try {
+            final String text = new PdfTextExtractor(reader).getTextFromPage(1);
+            Assert.assertTrue(text.contains("Beneficios"));
+            Assert.assertTrue(text.contains(blessing));
+            Assert.assertFalse(text.contains("Bendiciones"));
+        } finally {
+            reader.close();
+        }
+    }
+
+    @Test
+    public void compactSheetShowsResistanceOnlyOnce() throws Exception {
+        Translator.setLanguage("ES");
+        final var player = CharacterExamples.generateHumanNobleDecadosCommander();
+        final PdfReader reader = new PdfReader(new SmallCharacterSheet(player).generate());
+        try {
+            final String text = new PdfTextExtractor(reader).getTextFromPage(1);
+            final String resistance = "Resistencia:";
+            int occurrences = 0;
+            int index = text.indexOf(resistance);
+            while (index >= 0) {
+                occurrences++;
+                index = text.indexOf(resistance, index + resistance.length());
+            }
+            Assert.assertEquals(occurrences, 1);
+        } finally {
+            reader.close();
+        }
+    }
+
+    @Test
     public void compactSectionsKeepTheirHeightForEmptyAndPopulatedCharacters() throws Exception {
         Translator.setLanguage("EN");
         final PdfPTable blank = new InspectableSmallSheet(null).content();

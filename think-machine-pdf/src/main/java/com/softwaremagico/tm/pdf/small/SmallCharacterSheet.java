@@ -12,11 +12,13 @@ package com.softwaremagico.tm.pdf.small;
  * #L%
  */
 
+import com.lowagie.text.Chunk;
 import com.lowagie.text.Document;
 import com.lowagie.text.DocumentException;
 import com.lowagie.text.Element;
 import com.lowagie.text.Font;
 import com.lowagie.text.PageSize;
+import com.lowagie.text.Paragraph;
 import com.lowagie.text.Phrase;
 import com.lowagie.text.Rectangle;
 import com.lowagie.text.pdf.PdfPCell;
@@ -38,6 +40,7 @@ import com.softwaremagico.tm.pdf.complete.PdfDocument;
 import com.softwaremagico.tm.pdf.complete.FadingSunsTheme;
 import com.softwaremagico.tm.txt.TextFactory;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -46,15 +49,18 @@ import java.util.stream.Collectors;
  * Compact 4E character sheet, designed for A5 and the two-up party sheet.
  */
 public class SmallCharacterSheet extends PdfDocument {
-    private static final Font TEXT = new Font(Font.HELVETICA, 7);
+    private static final Font LINE = new Font(FadingSunsTheme.getLineFont(), 7);
+    private static final Font HANDWRITING = new Font(FadingSunsTheme.getHandwrittingFont(),
+            FadingSunsTheme.getHandWrittingFontSize(7));
     private static final Font TITLE = new Font(FadingSunsTheme.getTitleFont(), 10);
     private static final int TABLE_WIDTH_PERCENT = 100;
     private static final int CHARACTERISTIC_GROUP_SIZE = 3;
+    private static final int PAIR_SIZE = 2;
     private static final int EMPTY_TRAIT_ROWS = 8;
     private static final int WEAPON_ROWS = 9;
     private static final int IDENTITY_HEIGHT = 40;
     private static final int CHARACTERISTICS_HEIGHT = 68;
-    private static final int TRAITS_HEIGHT = 155;
+    private static final int TRAITS_HEIGHT = 185;
     private static final int SKILLS_HEIGHT = 270;
     private static final int UPPER_HEIGHT = 320;
     private static final int COMBAT_HEIGHT = 105;
@@ -102,15 +108,76 @@ public class SmallCharacterSheet extends PdfDocument {
     }
 
     private static void text(PdfPTable table, String value, int columns) {
-        final PdfPCell cell = new PdfPCell(new Phrase(value == null ? "" : value, TEXT));
+        final PdfPCell cell = new PdfPCell(new Phrase(value == null ? "" : value, LINE));
         cell.setColspan(columns);
         cell.setPadding(1);
         cell.setBorder(Rectangle.NO_BORDER);
         table.addCell(cell);
     }
 
-    private static String value(String label, Object value) {
-        return label + ": " + (value == null ? "________" : value);
+    private static void addParagraph(PdfPTable table, Paragraph paragraph, int columns) {
+        final PdfPCell cell = new PdfPCell(paragraph);
+        cell.setColspan(columns);
+        cell.setPadding(1);
+        cell.setBorder(Rectangle.NO_BORDER);
+        table.addCell(cell);
+    }
+
+    private static void field(PdfPTable table, String label, Object value, int columns) {
+        final Paragraph paragraph = new Paragraph();
+        paragraph.add(new Chunk(label + ": ", LINE));
+        paragraph.add(new Chunk(value == null ? "___" : value.toString(), HANDWRITING));
+        addParagraph(table, paragraph, columns);
+    }
+
+    private static void fields(PdfPTable table, Object... pairs) {
+        final Paragraph paragraph = new Paragraph();
+        for (int i = 0; i < pairs.length; i += PAIR_SIZE) {
+            if (i > 0) {
+                paragraph.add(new Chunk("  ", LINE));
+            }
+            paragraph.add(new Chunk(pairs[i] + ": ", LINE));
+            paragraph.add(new Chunk(pairs[i + 1] == null ? "___" : pairs[i + 1].toString(), HANDWRITING));
+        }
+        addParagraph(table, paragraph, 1);
+    }
+
+    private static void traitRows(PdfPTable table, List<String> entries) {
+        for (int i = 0; i < Math.max(EMPTY_TRAIT_ROWS, entries.size()); i++) {
+            text(table, i < entries.size() ? entries.get(i) : "____________________", 1);
+        }
+    }
+
+    private static Integer skillRank(CharacterPlayer player, Skill skill) {
+        if (player == null) {
+            return null;
+        }
+        try {
+            int untrainedValue = skill.isNatural() ? Skill.NATURAL_SKILL_INITIAL_VALUE : 0;
+            if (player.getSpecie() != null) {
+                untrainedValue += player.getSpecie().getSkillBonus(skill.getId());
+            }
+            final int value = player.getSkillValue(skill);
+            return value > untrainedValue ? value : null;
+        } catch (MaxValueExceededException e) {
+            return e.getMaxValue();
+        }
+    }
+
+    private static void skill(PdfPTable table, Skill skill, CharacterPlayer player) {
+        final StringBuilder name = new StringBuilder(skill.getNameRepresentation());
+        if (skill.isNatural()) {
+            name.append(" (").append(Skill.NATURAL_SKILL_INITIAL_VALUE).append(")");
+        }
+        text(table, name.toString(), 1);
+        final Integer rank = skillRank(player, skill);
+        if (rank == null) {
+            text(table, "____", 1);
+        } else {
+            final Paragraph paragraph = new Paragraph();
+            paragraph.add(new Chunk(rank.toString(), HANDWRITING));
+            addParagraph(table, paragraph, 1);
+        }
     }
 
     private static void bordered(PdfPTable target, PdfPTable content, float height) {
@@ -127,16 +194,16 @@ public class SmallCharacterSheet extends PdfDocument {
         upper.setWidthPercentage(TABLE_WIDTH_PERCENT);
         final PdfPTable left = table(1);
         final PdfPTable identity = table(2);
-        text(identity, value(label("name"), player == null ? null : player.getCompleteNameRepresentation()), 1);
-        text(identity, value(label("specie"), player == null || player.getSpecie() == null ? null
-                : player.getSpecie().getNameRepresentation()), 1);
-        text(identity, value(label("level"), player == null ? null : player.getLevel()), 1);
-        text(identity, value(label("upbringing"), player == null || player.getUpbringing() == null ? null
-                : player.getUpbringing().getNameRepresentation()), 1);
-        text(identity, value(label("faction"), player == null || player.getFaction() == null ? null
-                : player.getFaction().getNameRepresentation()), 1);
-        text(identity, value(label("calling"), player == null || player.getCalling() == null ? null
-                : player.getCallingCombinationRepresentation(" / ")), 2);
+        field(identity, label("name"), player == null ? null : player.getCompleteNameRepresentation(), 1);
+        field(identity, label("specie"), player == null || player.getSpecie() == null ? null
+                : player.getSpecie().getNameRepresentation(), 1);
+        field(identity, label("level"), player == null ? null : player.getLevel(), 1);
+        field(identity, label("upbringing"), player == null || player.getUpbringing() == null ? null
+                : player.getUpbringing().getNameRepresentation(), 1);
+        field(identity, label("faction"), player == null || player.getFaction() == null ? null
+                : player.getFaction().getNameRepresentation(), 1);
+        field(identity, label("calling"), player == null || player.getCalling() == null ? null
+                : player.getCallingCombinationRepresentation(" / "), 2);
         bordered(left, identity, IDENTITY_HEIGHT);
 
         final PdfPTable characteristics = table(CHARACTERISTIC_GROUP_SIZE);
@@ -148,8 +215,8 @@ public class SmallCharacterSheet extends PdfDocument {
         for (int row = 0; row < CHARACTERISTIC_GROUP_SIZE; row++) {
             for (int group = 0; group < CHARACTERISTIC_GROUP_SIZE; group++) {
                 final CharacteristicName characteristic = names[group * CHARACTERISTIC_GROUP_SIZE + row];
-                text(characteristics, label(characteristic.getId()) + " "
-                        + (player == null ? "___" : player.getCharacteristicValue(characteristic)), 1);
+                field(characteristics, label(characteristic.getId()),
+                        player == null ? null : player.getCharacteristicValue(characteristic), 1);
             }
         }
         bordered(left, characteristics, CHARACTERISTICS_HEIGHT);
@@ -160,57 +227,31 @@ public class SmallCharacterSheet extends PdfDocument {
         final List<Skill> sortedSkills = SkillFactory.getInstance().getElements().stream()
                 .sorted(Comparator.comparing(skill -> skill.getName().getTranslatedText())).collect(Collectors.toList());
         for (final Skill skill : sortedSkills) {
-            text(skills, skill.getNameRepresentation(), 1);
-            if (player == null) {
-                text(skills, "___", 1);
-            } else {
-                int skillValue;
-                try {
-                    skillValue = player.getSkillValue(skill);
-                } catch (MaxValueExceededException e) {
-                    skillValue = e.getMaxValue();
-                }
-                text(skills, String.valueOf(skillValue), 1);
-            }
+            skill(skills, skill, player);
         }
         final PdfPTable traits = table(2);
         final PdfPTable capabilities = table(1);
         section(capabilities, label("capabilities"), 1);
-        if (player == null) {
-            for (int i = 0; i < EMPTY_TRAIT_ROWS; i++) {
-                text(capabilities, "____________________", 1);
-            }
-        } else {
-            for (final String name : player.getCapabilitiesWithSpecialization().stream()
-                    .map(capability -> capability.getNameRepresentation()).sorted().toList()) {
-                text(capabilities, name, 1);
-            }
-        }
+        traitRows(capabilities, player == null ? List.of() : player.getCapabilitiesWithSpecialization().stream()
+                .map(capability -> capability.getNameRepresentation()).sorted().toList());
         bordered(traits, capabilities, TRAITS_HEIGHT);
         final PdfPTable perks = table(1);
         section(perks, label("perks"), 1);
-        if (player == null) {
-            for (int i = 0; i < EMPTY_TRAIT_ROWS; i++) {
-                text(perks, "____________________", 1);
-            }
-        } else {
-            for (final String name : player.getPerks().stream().map(perk -> perk.getNameRepresentation()).sorted().toList()) {
-                text(perks, name, 1);
-            }
-        }
-        bordered(traits, perks, TRAITS_HEIGHT);
-        left.addCell(traits);
-        section(left, label("blessingTable"), 1);
-        if (player != null && player.getFaction() != null && (player.getFaction().get().getBlessing() != null
-                || player.getFaction().get().getCurse() != null)) {
+        final List<String> benefits = new ArrayList<>();
+        if (player != null && player.getFaction() != null && player.getFaction().get() != null
+                && (player.getFaction().get().getBlessing() != null || player.getFaction().get().getCurse() != null)) {
             final String blessing = player.getFaction().get().getBlessing() == null ? ""
                     : player.getFaction().get().getBlessing().getNameRepresentation();
             final String curse = player.getFaction().get().getCurse() == null ? ""
                     : player.getFaction().get().getCurse().getNameRepresentation();
-            text(left, blessing + (!blessing.isEmpty() && !curse.isEmpty() ? " / " : "") + curse, 1);
-        } else {
-            text(left, "____________________", 1);
+            benefits.add(blessing + (!blessing.isEmpty() && !curse.isEmpty() ? " / " : "") + curse);
         }
+        if (player != null) {
+            benefits.addAll(player.getPerks().stream().map(perk -> perk.getNameRepresentation()).sorted().toList());
+        }
+        traitRows(perks, benefits);
+        bordered(traits, perks, TRAITS_HEIGHT);
+        left.addCell(traits);
 
         upper.addCell(left);
         final PdfPTable right = table(1);
@@ -233,13 +274,13 @@ public class SmallCharacterSheet extends PdfDocument {
         result.getDefaultCell().setMinimumHeight(COMBAT_HEIGHT);
         result.addCell(createCombatContent(player));
         result.getDefaultCell().setMinimumHeight(0);
-        text(result, value(label("resistance"), player == null ? null : player.getBodyResistance() + " / "
-                + player.getMindResistance() + " / " + player.getSpiritResistance()), 1);
-        text(result, value(label("vitality"), player == null ? null : player.getVitalityValue()) + "  "
-                + value(label("bank"), player == null ? null : player.getBank()) + "  "
-                + value(label("surges"), player == null ? null : player.getSurgesRating() + "/" + player.getSurgesNumber())
-                + "  " + value(label("revivals"), player == null ? null
-                : player.getRevivalsRating() + "/" + player.getRevivalsNumber()), 1);
+        fields(result, label("resistance"), player == null ? null : player.getBodyResistance() + " / "
+                + player.getMindResistance() + " / " + player.getSpiritResistance());
+        fields(result, label("vitality"), player == null ? null : player.getVitalityValue(),
+                label("bank"), player == null ? null : player.getBank(),
+                label("surges"), player == null ? null : player.getSurgesRating() + "/" + player.getSurgesNumber(),
+                label("revivals"), player == null ? null
+                        : player.getRevivalsRating() + "/" + player.getRevivalsNumber());
         return result;
     }
 
@@ -281,17 +322,17 @@ public class SmallCharacterSheet extends PdfDocument {
                 || !player.getSelectedPowers().isEmpty())) {
             section(special, label("occultism"), 1);
             if (player == null) {
-                text(special, value(label("psi"), null), 1);
-                text(special, value(label("theurgy"), null), 1);
+                field(special, label("psi"), null, 1);
+                field(special, label("theurgy"), null, 1);
                 text(special, "____________________", 1);
             } else {
                 if (player.getOccultismLevel(OccultismTypeFactory.getPsi()) > 0) {
-                    text(special, value(label("psi"), player.getOccultismLevel(OccultismTypeFactory.getPsi())) + "   "
-                            + value(label("urge"), player.getDarkSideLevel(OccultismTypeFactory.getPsi())), 1);
+                    fields(special, label("psi"), player.getOccultismLevel(OccultismTypeFactory.getPsi()),
+                            label("urge"), player.getDarkSideLevel(OccultismTypeFactory.getPsi()));
                 }
                 if (player.getOccultismLevel(OccultismTypeFactory.getTheurgy()) > 0) {
-                    text(special, value(label("theurgy"), player.getOccultismLevel(OccultismTypeFactory.getTheurgy())) + "   "
-                            + value(label("hubris"), player.getDarkSideLevel(OccultismTypeFactory.getTheurgy())), 1);
+                    fields(special, label("theurgy"), player.getOccultismLevel(OccultismTypeFactory.getTheurgy()),
+                            label("hubris"), player.getDarkSideLevel(OccultismTypeFactory.getTheurgy()));
                 }
                 for (final String pathId : player.getSelectedPowers().keySet().stream().sorted().toList()) {
                     final String powers = player.getSelectedPowers().get(pathId).stream()
@@ -302,14 +343,6 @@ public class SmallCharacterSheet extends PdfDocument {
                             + ": " + powers, 1);
                 }
             }
-        }
-        if (player != null && player.getSelectedPowers().isEmpty() && player.getCyberdevices().isEmpty()
-                && player.getOccultismLevel(OccultismTypeFactory.getPsi()) == 0
-                && player.getOccultismLevel(OccultismTypeFactory.getTheurgy()) == 0) {
-            section(special, label("resistance"), 1);
-            text(special, value(label("bodyResistance"), player.getBodyResistance()), 1);
-            text(special, value(label("mindResistance"), player.getMindResistance()), 1);
-            text(special, value(label("spiritResistance"), player.getSpiritResistance()), 1);
         }
         lower.addCell(special);
         lower.addCell(weapons);
