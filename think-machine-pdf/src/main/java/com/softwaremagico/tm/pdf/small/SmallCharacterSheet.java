@@ -36,7 +36,6 @@ import com.softwaremagico.tm.exceptions.InvalidXmlElementException;
 import com.softwaremagico.tm.exceptions.MaxValueExceededException;
 import com.softwaremagico.tm.pdf.complete.PdfDocument;
 import com.softwaremagico.tm.pdf.complete.FadingSunsTheme;
-import com.softwaremagico.tm.pdf.complete.events.SheetBackgroundEvent;
 import com.softwaremagico.tm.txt.TextFactory;
 
 import java.util.Comparator;
@@ -53,6 +52,12 @@ public class SmallCharacterSheet extends PdfDocument {
     private static final int CHARACTERISTIC_GROUP_SIZE = 3;
     private static final int EMPTY_TRAIT_ROWS = 8;
     private static final int EMPTY_WEAPON_ROWS = 4;
+    private static final int IDENTITY_HEIGHT = 40;
+    private static final int CHARACTERISTICS_HEIGHT = 68;
+    private static final int TRAITS_HEIGHT = 155;
+    private static final int SKILLS_HEIGHT = 270;
+    private static final int UPPER_HEIGHT = 320;
+    private static final int COMBAT_HEIGHT = 105;
     private final CharacterPlayer character;
 
     public SmallCharacterSheet(CharacterPlayer character) {
@@ -72,7 +77,7 @@ public class SmallCharacterSheet extends PdfDocument {
     @Override
     protected void addEvent(PdfWriter writer) {
         super.addEvent(writer);
-        writer.setPageEvent(new SheetBackgroundEvent());
+        writer.setPageEvent(new SmallSheetBackgroundEvent());
     }
 
     private static String label(String id) {
@@ -108,10 +113,11 @@ public class SmallCharacterSheet extends PdfDocument {
         return label + ": " + (value == null ? "________" : value);
     }
 
-    private static void bordered(PdfPTable target, PdfPTable content) {
+    private static void bordered(PdfPTable target, PdfPTable content, float height) {
         final PdfPCell cell = new PdfPCell(content);
         cell.setPadding(1);
         cell.setBorderWidth(1);
+        cell.setMinimumHeight(height);
         target.addCell(cell);
     }
 
@@ -131,7 +137,7 @@ public class SmallCharacterSheet extends PdfDocument {
                 : player.getFaction().getNameRepresentation()), 1);
         text(identity, value(label("calling"), player == null || player.getCalling() == null ? null
                 : player.getCallingCombinationRepresentation(" / ")), 2);
-        bordered(left, identity);
+        bordered(left, identity, IDENTITY_HEIGHT);
 
         final PdfPTable characteristics = table(CHARACTERISTIC_GROUP_SIZE);
         section(characteristics, label("characteristics"), CHARACTERISTIC_GROUP_SIZE);
@@ -146,7 +152,7 @@ public class SmallCharacterSheet extends PdfDocument {
                         + (player == null ? "___" : player.getCharacteristicValue(characteristic)), 1);
             }
         }
-        bordered(left, characteristics);
+        bordered(left, characteristics, CHARACTERISTICS_HEIGHT);
 
         final PdfPTable skills = new PdfPTable(new float[]{4f, 1f});
         skills.setWidthPercentage(TABLE_WIDTH_PERCENT);
@@ -180,7 +186,7 @@ public class SmallCharacterSheet extends PdfDocument {
                 text(capabilities, name, 1);
             }
         }
-        bordered(traits, capabilities);
+        bordered(traits, capabilities, TRAITS_HEIGHT);
         final PdfPTable perks = table(1);
         section(perks, label("perks"), 1);
         if (player == null) {
@@ -192,21 +198,23 @@ public class SmallCharacterSheet extends PdfDocument {
                 text(perks, name, 1);
             }
         }
-        bordered(traits, perks);
+        bordered(traits, perks, TRAITS_HEIGHT);
         left.addCell(traits);
+        section(left, label("blessingTable"), 1);
         if (player != null && player.getFaction() != null && (player.getFaction().get().getBlessing() != null
                 || player.getFaction().get().getCurse() != null)) {
-            section(left, label("blessingTable"), 1);
             final String blessing = player.getFaction().get().getBlessing() == null ? ""
                     : player.getFaction().get().getBlessing().getNameRepresentation();
             final String curse = player.getFaction().get().getCurse() == null ? ""
                     : player.getFaction().get().getCurse().getNameRepresentation();
             text(left, blessing + (!blessing.isEmpty() && !curse.isEmpty() ? " / " : "") + curse, 1);
+        } else {
+            text(left, "____________________", 1);
         }
 
         upper.addCell(left);
         final PdfPTable right = table(1);
-        bordered(right, skills);
+        bordered(right, skills, SKILLS_HEIGHT);
         section(right, label("armor"), 1);
         if (player == null || player.getBestArmor() == null) {
             text(right, "____________________", 1);
@@ -220,8 +228,11 @@ public class SmallCharacterSheet extends PdfDocument {
                     + " (" + player.getBestShield().getHits() + " " + label("shieldHits") + ")", 1);
         }
         upper.addCell(right);
+        result.getDefaultCell().setMinimumHeight(UPPER_HEIGHT);
         result.addCell(upper);
+        result.getDefaultCell().setMinimumHeight(COMBAT_HEIGHT);
         result.addCell(createCombatContent(player));
+        result.getDefaultCell().setMinimumHeight(0);
         text(result, value(label("resistance"), player == null ? null : player.getBodyResistance() + " / "
                 + player.getMindResistance() + " / " + player.getSpiritResistance()), 1);
         text(result, value(label("vitality"), player == null ? null : player.getVitalityValue()) + "  "
@@ -313,6 +324,6 @@ public class SmallCharacterSheet extends PdfDocument {
 
     @Override
     protected void addDocumentWriterEvents(PdfWriter writer) {
-        writer.setPageEvent(new SheetBackgroundEvent());
+        writer.setPageEvent(new SmallSheetBackgroundEvent());
     }
 }

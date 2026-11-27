@@ -35,6 +35,7 @@ import com.softwaremagico.tm.character.perks.PerkFactory;
 import com.softwaremagico.tm.language.Translator;
 import com.softwaremagico.tm.pdf.small.SmallCharacterSheet;
 import com.lowagie.text.pdf.PdfReader;
+import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import org.testng.Assert;
 import org.testng.annotations.BeforeClass;
@@ -183,6 +184,31 @@ public class SmallCharacterSheetCreationTest extends PdfGeneration {
                     .getElement("pandoranDataInterface").getNameRepresentation()));
         } finally {
             reader.close();
+        }
+    }
+
+    @Test
+    public void compactSectionsKeepTheirHeightForEmptyAndPopulatedCharacters() throws Exception {
+        Translator.setLanguage("EN");
+        final PdfPTable blank = new InspectableSmallSheet(null).content();
+        final PdfPTable populated = new InspectableSmallSheet(
+                CharacterExamples.generateHumanNobleDecadosCommander()).content();
+        blank.setTotalWidth(360);
+        populated.setTotalWidth(360);
+        Assert.assertEquals(blank.getRowHeight(0), populated.getRowHeight(0), 0.1f);
+        Assert.assertEquals(blank.getRowHeight(1), populated.getRowHeight(1), 0.1f);
+    }
+
+    private static class InspectableSmallSheet extends SmallCharacterSheet {
+        private final CharacterPlayer player;
+
+        InspectableSmallSheet(CharacterPlayer player) {
+            super(player);
+            this.player = player;
+        }
+
+        PdfPTable content() {
+            return createCharacterContent(player);
         }
     }
 }
