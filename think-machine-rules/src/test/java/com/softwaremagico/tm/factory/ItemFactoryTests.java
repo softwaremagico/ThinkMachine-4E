@@ -26,6 +26,7 @@ package com.softwaremagico.tm.factory;
 
 import com.softwaremagico.tm.character.equipment.item.ItemFactory;
 import com.softwaremagico.tm.exceptions.InvalidXmlElementException;
+import com.softwaremagico.tm.file.modules.ModuleManager;
 import com.softwaremagico.tm.random.definition.ProbabilityMultiplier;
 import org.testng.Assert;
 import org.testng.annotations.Test;
@@ -39,6 +40,20 @@ public class ItemFactoryTests extends FactoryTest {
     @Test
     public void readItems() throws InvalidXmlElementException {
         Assert.assertEquals(ItemFactory.getInstance().getElements().size(), DEFINED_ITEMS);
+    }
+
+    @Test
+    public void itemsReloadWhenModulesChange() {
+        final int allItems = ItemFactory.getInstance().getElements().size();
+        try {
+            ModuleManager.disableModule(ModuleManager.FADING_SUNS_PLAYER_GUIDE_MODULE);
+            ModuleManager.resetModules();
+            Assert.assertTrue(ItemFactory.getInstance().getElements().size() < allItems);
+        } finally {
+            ModuleManager.enableModule(ModuleManager.FADING_SUNS_PLAYER_GUIDE_MODULE);
+            ModuleManager.resetModules();
+        }
+        Assert.assertEquals(ItemFactory.getInstance().getElements().size(), allItems);
     }
 
     @Test

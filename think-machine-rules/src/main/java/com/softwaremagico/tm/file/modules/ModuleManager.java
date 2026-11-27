@@ -37,6 +37,7 @@ import com.softwaremagico.tm.character.equipment.EquipmentTraitFactory;
 import com.softwaremagico.tm.character.equipment.TechCompulsionFactory;
 import com.softwaremagico.tm.character.equipment.armors.ArmorFactory;
 import com.softwaremagico.tm.character.equipment.handheldshield.HandheldShieldFactory;
+import com.softwaremagico.tm.character.equipment.item.ItemFactory;
 import com.softwaremagico.tm.character.equipment.shields.ShieldFactory;
 import com.softwaremagico.tm.character.equipment.thinkmachines.ThinkMachineFactory;
 import com.softwaremagico.tm.character.equipment.weapons.AccessoryFactory;
@@ -202,6 +203,7 @@ public final class ModuleManager {
         ArmorFactory.getInstance().reset();
         ShieldFactory.getInstance().reset();
         HandheldShieldFactory.getInstance().reset();
+        ItemFactory.getInstance().reset();
         AccessoryFactory.getInstance().reset();
         AmmunitionFactory.getInstance().reset();
         DamageTypeFactory.getInstance().reset();
