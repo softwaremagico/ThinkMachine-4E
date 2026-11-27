@@ -37,6 +37,7 @@ import com.softwaremagico.tm.pdf.small.SmallCharacterSheet;
 import com.lowagie.text.pdf.PdfReader;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.parser.PdfTextExtractor;
+import com.lowagie.text.PageSize;
 import org.testng.Assert;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -127,6 +128,8 @@ public class SmallCharacterSheetCreationTest extends PdfGeneration {
         final PdfReader reader = new PdfReader(new SmallCharacterSheet(player).generate());
         try {
             Assert.assertEquals(reader.getNumberOfPages(), 1);
+            Assert.assertEquals(reader.getPageSize(1).getWidth(), PageSize.A5.getWidth(), 0.1f);
+            Assert.assertEquals(reader.getPageSize(1).getHeight(), PageSize.A5.getHeight(), 0.1f);
             final String text = new PdfTextExtractor(reader).getTextFromPage(1);
             Assert.assertTrue(text.contains(player.getCompleteNameRepresentation()));
             Assert.assertTrue(text.contains("Commander / Conspiracist"));

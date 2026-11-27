@@ -51,7 +51,7 @@ public class SmallCharacterSheet extends PdfDocument {
     private static final int TABLE_WIDTH_PERCENT = 100;
     private static final int CHARACTERISTIC_GROUP_SIZE = 3;
     private static final int EMPTY_TRAIT_ROWS = 8;
-    private static final int EMPTY_WEAPON_ROWS = 4;
+    private static final int WEAPON_ROWS = 9;
     private static final int IDENTITY_HEIGHT = 40;
     private static final int CHARACTERISTICS_HEIGHT = 68;
     private static final int TRAITS_HEIGHT = 155;
@@ -247,11 +247,7 @@ public class SmallCharacterSheet extends PdfDocument {
         final PdfPTable lower = new PdfPTable(new float[]{1f, 1.6f});
         final PdfPTable weapons = table(1);
         section(weapons, label("combat"), 1);
-        if (player == null || player.getWeapons().isEmpty()) {
-            for (int i = 0; i < EMPTY_WEAPON_ROWS; i++) {
-                text(weapons, "______________________________", 1);
-            }
-        } else {
+        if (player != null) {
             for (final Weapon weapon : player.getWeapons()) {
                 final StringBuilder description = new StringBuilder(weapon.getNameRepresentation());
                 if (weapon.getWeaponDamages() != null) {
@@ -269,6 +265,10 @@ public class SmallCharacterSheet extends PdfDocument {
                 }
                 text(weapons, description.toString(), 1);
             }
+        }
+        final int weaponCount = player == null ? 0 : player.getWeapons().size();
+        for (int i = weaponCount; i < WEAPON_ROWS; i++) {
+            text(weapons, "________________________________________", 1);
         }
         final PdfPTable special = table(1);
         if (player != null && !player.getCyberdevices().isEmpty()) {

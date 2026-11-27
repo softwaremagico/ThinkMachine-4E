@@ -30,6 +30,7 @@ import com.softwaremagico.tm.party.Party;
 import com.softwaremagico.tm.pdf.small.SmallPartySheet;
 import com.lowagie.text.pdf.PdfReader;
 import com.lowagie.text.pdf.parser.PdfTextExtractor;
+import com.lowagie.text.PageSize;
 import org.testng.Assert;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -117,6 +118,8 @@ public class SmallPartySheetCreationTest extends PdfGeneration {
         final PdfReader reader = new PdfReader(new SmallPartySheet(party).generate());
         try {
             Assert.assertEquals(reader.getNumberOfPages(), 1);
+            Assert.assertEquals(reader.getPageSizeWithRotation(1).getWidth(), PageSize.A4.getHeight(), 0.1f);
+            Assert.assertEquals(reader.getPageSizeWithRotation(1).getHeight(), PageSize.A4.getWidth(), 0.1f);
             final String text = new PdfTextExtractor(reader).getTextFromPage(1);
             Assert.assertTrue(text.contains(first.getCompleteNameRepresentation()));
             Assert.assertTrue(text.contains(second.getCompleteNameRepresentation()));
