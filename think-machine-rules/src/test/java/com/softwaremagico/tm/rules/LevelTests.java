@@ -184,6 +184,15 @@ public class LevelTests extends RulesTest {
     }
 
     @Test
+    public void loadedLevelCallingShouldRejectRestrictedCallingOnValidation() {
+        final CharacterPlayer characterPlayer = CharacterExamples.generateHumanNobleDecadosCommander();
+        final LevelSelector level2 = characterPlayer.addLevel();
+        level2.setCallingId("brotherBattle");
+
+        Assert.expectThrows(InvalidCallingException.class, level2::validate);
+    }
+
+    @Test
     public void changingCallingShouldUpdateCombinationRepresentation() {
         final CharacterPlayer characterPlayer = CharacterExamples.generateHumanNobleDecadosCommander();
 
